@@ -5,21 +5,21 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.6</version>
+        <version>3.5.9</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>community.mifos</groupId>
     <artifactId>pentaho-plugin</artifactId>
-    <version>1.12.0-SNAPSHOT</version>
+    <version>1.16.1-SNAPSHOT</version>
     <name>pentaho-plugin</name>
     <description>Mifos Pentaho Reporting Plugin for Apache Fineract</description>
 
     <properties>
-        <java.version>21</java.version>
-        <fineract.version>0.0.1255-f5dfcf1</fineract.version>
-        <pentaho.version>9.4.0.0-343</pentaho.version>
+        <java.version>25</java.version>
+        <fineract.version>0.0.1629-44b5652</fineract.version>
+        <pentaho.version>9.5.0.0-SNAPSHOT</pentaho.version>
         <graal.version>24.2.2</graal.version>
-        <eclipselink.version>4.0.7</eclipselink.version>
+        <eclipselink.version>4.0.8</eclipselink.version>
         <truth.version>1.4.5</truth.version>
     </properties>
 
@@ -88,6 +88,27 @@
                 </exclusion>
             </exclusions>
 	</dependency>
+        <!-- Fineract 1.16 split the monolith: report + core classes now live in their own
+             modules, and the provider pom declares them runtime-only, so depend on them
+             explicitly for compilation. -->
+        <dependency>
+            <groupId>org.apache.fineract</groupId>
+            <artifactId>fineract-core</artifactId>
+            <version>${fineract.version}</version>
+            <scope>compile</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.fineract</groupId>
+                    <artifactId>fineract-avro-schemas</artifactId>
+                </exclusion>
+            </exclusions>
+	</dependency>
+        <dependency>
+            <groupId>org.apache.fineract</groupId>
+            <artifactId>fineract-report</artifactId>
+            <version>${fineract.version}</version>
+            <scope>compile</scope>
+	</dependency>
         <!--LOCAL JAR FILE
         <dependency>
             <groupId>org.apache.fineract</groupId>
@@ -101,6 +122,12 @@
             <groupId>org.pentaho.reporting.engine</groupId>
             <artifactId>classic-core</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
               
             <scope>compile</scope>            
 	</dependency>
@@ -108,6 +135,12 @@
             <groupId>org.pentaho.reporting.engine</groupId>
             <artifactId>classic-extensions</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
@@ -119,67 +152,131 @@
                     <groupId>org.mozilla</groupId>
                     <artifactId>rhino</artifactId>
                 </exclusion>
-            </exclusions>  
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.engine</groupId>
             <artifactId>wizard-core</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libbase</artifactId>
+                <artifactId>libbase</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libxml</artifactId>
+                <artifactId>libxml</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libserializer</artifactId>
+                <artifactId>libserializer</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>librepository</artifactId>
+                <artifactId>librepository</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libloader</artifactId>
+                <artifactId>libloader</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libformula</artifactId>
+                <artifactId>libformula</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libformat</artifactId>
+                <artifactId>libformat</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libfonts</artifactId>
+                <artifactId>libfonts</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
         <dependency>
             <groupId>org.pentaho.reporting.library</groupId>
-            <artifactId>libdocbundle</artifactId>
+                <artifactId>libdocbundle</artifactId>
             <version>${pentaho.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>rhino</groupId>
+                    <artifactId>js</artifactId>
+                </exclusion>
+            </exclusions>
             <scope>compile</scope>            
 	</dependency>
 
@@ -202,18 +299,6 @@
             <scope>compile</scope>            
 	</dependency>
         <dependency>
-            <groupId>org.apache.fineract</groupId>
-            <artifactId>fineract-core</artifactId>
-            <version>${fineract.version}</version>
-            <scope>compile</scope>            
-	</dependency>
-        <dependency>
-            <groupId>org.apache.fineract</groupId>
-            <artifactId>fineract-report</artifactId>
-            <version>${fineract.version}</version>
-            <scope>compile</scope>            
-	</dependency>
-        <dependency>
             <groupId>com.google.truth</groupId>
             <artifactId>truth</artifactId>            
             <version>${truth.version}</version>
@@ -227,6 +312,29 @@
                 <plugin>
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
+                </plugin>
+                <plugin>
+                    <groupId>com.diffplug.spotless</groupId>
+                    <artifactId>spotless-maven-plugin</artifactId>
+                    <version>3.1.0</version>
+                    <configuration>
+                        <java>
+                            <googleJavaFormat>
+                                <version>1.17.0</version>
+                                <style>GOOGLE</style>
+                            </googleJavaFormat>
+                            <importOrder />
+                            <removeUnusedImports />
+                        </java>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                            <phase>compile</phase>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

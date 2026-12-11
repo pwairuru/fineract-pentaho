@@ -1,28 +1,27 @@
 /**
- * Licensed to the Apache Software Foundation (ASF) under one
- * or more contributor license agreements. See the NOTICE file
- * distributed with this work for additional information
- * regarding copyright ownership. The ASF licenses this file
- * to you under the Apache License, Version 2.0 (the
- * "License"); you may not use this file except in compliance
- * with the License. You may obtain a copy of the License at
+ * Licensed to the Apache Software Foundation (ASF) under one or more contributor license
+ * agreements. See the NOTICE file distributed with this work for additional information regarding
+ * copyright ownership. The ASF licenses this file to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance with the License. You may obtain a
+ * copy of the License at
  *
- * http://www.apache.org/licenses/LICENSE-2.0
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
  *
- * Unless required by applicable law or agreed to in writing,
- * software distributed under the License is distributed on an
- * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
- * specific language governing permissions and limitations
- * under the License.
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 package org.apache.fineract.infrastructure.report.service;
 
+import static org.apache.fineract.infrastructure.core.domain.FineractPlatformTenantConnection.resolveProtocol;
+import static org.apache.fineract.infrastructure.core.domain.FineractPlatformTenantConnection.toJdbcUrl;
+
+import com.zaxxer.hikari.HikariDataSource;
+import jakarta.ws.rs.core.MultivaluedMap;
+import jakarta.ws.rs.core.Response;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.sql.Driver;
-import java.sql.DriverManager;
-import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -30,22 +29,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
 import javax.sql.DataSource;
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.fineract.infrastructure.core.api.ApiParameterHelper;
 import org.apache.fineract.infrastructure.core.config.FineractProperties;
-import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenant;
-import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenantConnection;
-import static org.apache.fineract.infrastructure.core.domain.FineractPlatformTenantConnection.toJdbcUrl;
-import static org.apache.fineract.infrastructure.core.domain.FineractPlatformTenantConnection.toProtocol;
 import org.apache.fineract.infrastructure.core.exception.PlatformDataIntegrityException;
 import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.infrastructure.core.service.database.DatabasePasswordEncryptor;
 import org.apache.fineract.infrastructure.dataqueries.data.ReportExportType;
 import org.apache.fineract.infrastructure.report.annotation.ReportService;
-import org.apache.fineract.infrastructure.security.constants.TenantConstants;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.pentaho.reporting.engine.classic.core.ClassicEngineBoot;
 import org.pentaho.reporting.engine.classic.core.CompoundDataFactory;
@@ -55,8 +47,9 @@ import org.pentaho.reporting.engine.classic.core.Element;
 import org.pentaho.reporting.engine.classic.core.MasterReport;
 import org.pentaho.reporting.engine.classic.core.Section;
 import org.pentaho.reporting.engine.classic.core.SubReport;
+import org.pentaho.reporting.engine.classic.core.modules.misc.datafactory.sql.ConnectionProvider;
 import org.pentaho.reporting.engine.classic.core.modules.misc.datafactory.sql.DriverConnectionProvider;
-import org.pentaho.reporting.engine.classic.core.modules.misc.datafactory.sql.SQLReportDataFactory;
+import org.pentaho.reporting.engine.classic.core.modules.misc.datafactory.sql.SimpleSQLReportDataFactory;
 import org.pentaho.reporting.engine.classic.core.modules.output.pageable.pdf.PdfReportUtil;
 import org.pentaho.reporting.engine.classic.core.modules.output.table.csv.CSVReportUtil;
 import org.pentaho.reporting.engine.classic.core.modules.output.table.html.HtmlReportUtil;
@@ -71,387 +64,425 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Service;
 
-import jakarta.ws.rs.core.MultivaluedMap;
-import jakarta.ws.rs.core.Response;
-
-@Service
 @ReportService(type = "Pentaho")
 public class PentahoReportingProcessServiceImpl implements ReportingProcessService {
 
-    private static final Logger logger = LoggerFactory.getLogger(PentahoReportingProcessServiceImpl.class);
-    private final String mifosBaseDir = System.getProperty("user.home") + File.separator + ".mifosx";
-    private final DatabasePasswordEncryptor databasePasswordEncryptor;
+  private static final Logger logger =
+      LoggerFactory.getLogger(PentahoReportingProcessServiceImpl.class);
+  private final String mifosBaseDir = System.getProperty("user.home") + File.separator + ".mifosx";
+  private final DatabasePasswordEncryptor databasePasswordEncryptor;
 
-    @Value("${FINERACT_PENTAHO_REPORTS_PATH}")
-    private String fineractPentahoBaseDir;
+  @Value("${FINERACT_PENTAHO_REPORTS_PATH}")
+  private String fineractPentahoBaseDir;
 
-    private final PlatformSecurityContext context;
-    private final DataSource tenantDataSource;
+  private final PlatformSecurityContext context;
+  private final DataSource tenantDataSource;
 
-    @Autowired
-    FineractProperties fineractProperties;
+  @Autowired FineractProperties fineractProperties;
 
-    @Autowired
-    ApplicationContext applicationContext;
+  @Autowired ApplicationContext applicationContext;
 
-    @Autowired
-    ApplicationContext contextVar;
+  @Autowired ApplicationContext contextVar;
 
-    @Autowired
-    public PentahoReportingProcessServiceImpl(final PlatformSecurityContext context,
-            final @Qualifier("hikariTenantDataSource") DataSource tenantDataSource, DatabasePasswordEncryptor databasePasswordEncryptor) {
-        ClassicEngineBoot.getInstance().start();
-        this.tenantDataSource = tenantDataSource;
-        this.context = context;
-        this.databasePasswordEncryptor = databasePasswordEncryptor ;
+  @Autowired
+  public PentahoReportingProcessServiceImpl(
+      final PlatformSecurityContext context,
+      final @Qualifier("hikariTenantDataSource") DataSource tenantDataSource,
+      DatabasePasswordEncryptor databasePasswordEncryptor) {
+    ClassicEngineBoot.getInstance().start();
+    this.tenantDataSource = tenantDataSource;
+    this.context = context;
+    this.databasePasswordEncryptor = databasePasswordEncryptor;
+  }
+
+  public List<SubReport> getSubReports(MasterReport masterReport) {
+    List<SubReport> subReports = new ArrayList<>();
+    collectSubReports(masterReport.getReportHeader(), subReports);
+    collectSubReports(masterReport.getReportFooter(), subReports);
+    collectSubReports(masterReport.getPageHeader(), subReports);
+    collectSubReports(masterReport.getPageFooter(), subReports);
+    collectSubReports(masterReport.getItemBand(), subReports);
+    return subReports;
+  }
+
+  private void collectSubReports(Section section, List<SubReport> subReports) {
+    if (section == null) {
+      return;
+    }
+    for (int i = 0; i < section.getElementCount(); i++) {
+      Element element = section.getElement(i);
+      if (element instanceof SubReport) {
+        SubReport subReport = (SubReport) element;
+        subReports.add(subReport);
+        // Recursively collect subreports within subreports
+        for (int j = 0; j < subReport.getElementCount(); j++) {
+          if (subReport.getElement(j) instanceof Section) {
+            Section subSection = (Section) subReport.getElement(j);
+            collectSubReports(subSection, subReports);
+          }
+        }
+      }
+    }
+  }
+
+  @Override
+  public Response processRequest(
+      final String reportName, final MultivaluedMap<String, String> queryParams) {
+    final var outputTypeParam = queryParams.getFirst("output-type");
+    final var reportParams = getReportParams(reportName, queryParams);
+    final var locale = ApiParameterHelper.extractLocale(queryParams);
+    final var language = "en";
+
+    var outputType = "HTML";
+    if (StringUtils.isNotBlank(outputTypeParam)) {
+      outputType = outputTypeParam;
     }
 
-    public List<SubReport> getSubReports(MasterReport masterReport) {
-        List<SubReport> subReports = new ArrayList<>();
-        collectSubReports(masterReport.getReportHeader(), subReports);
-        collectSubReports(masterReport.getReportFooter(), subReports);
-        collectSubReports(masterReport.getPageHeader(), subReports);
-        collectSubReports(masterReport.getPageFooter(), subReports);
-        collectSubReports(masterReport.getItemBand(), subReports);
-        return subReports;
-        }
-
-        private void collectSubReports(Section section, List<SubReport> subReports) {
-        if (section == null) {
-            return;
-        }
-        for (int i = 0; i < section.getElementCount(); i++) {
-            Element element = section.getElement(i);
-            if (element instanceof SubReport subReport) {
-            subReports.add(subReport);
-            // Recursively collect subreports within subreports
-            for (int j = 0; j < subReport.getElementCount(); j++) {
-                if (subReport.getElement(j) instanceof Section subSection) {
-                    collectSubReports(subSection, subReports);
-                }
-            }
-            }
-        }
-        }
-
-        @Override
-        public Response processRequest(final String reportName, final MultivaluedMap<String, String> queryParams) {
-        final var outputTypeParam = queryParams.getFirst("output-type");
-        final var reportParams = getReportParams(queryParams);
-        final var locale = ApiParameterHelper.extractLocale(queryParams);
-        final var language = "en";
-
-        var outputType = "HTML";
-        if (StringUtils.isNotBlank(outputTypeParam)) {
-            outputType = outputTypeParam;
-        }
-
-        if ((!outputType.equalsIgnoreCase("HTML") && !outputType.equalsIgnoreCase("PDF") && !outputType.equalsIgnoreCase("XLS")
-                && !outputType.equalsIgnoreCase("XLSX") && !outputType.equalsIgnoreCase("CSV"))) {
-            throw new PlatformDataIntegrityException("error.msg.invalid.outputType", "No matching Output Type: " + outputType);
-        }
-
-        // final var reportPath = mifosBaseDir + File.separator + "pentahoReports" + File.separator + reportName +
-        // ".prpt";
-        String reportPath;
-        logger.debug("locale " + locale);
-        logger.debug("language " + language);
-        if (!"en".equals(locale.toString().toLowerCase()) && locale != null) {
-            // First try tenant-specific localized version
-            reportPath = getReportPath() + reportName + "_" + locale.toString().toLowerCase() + ".prpt";
-            
-            // Fallback 1: tenant-specific non-localized version
-            if (!new File(reportPath).exists()) {
-                reportPath = getReportPath() + reportName + ".prpt";
-            }
-            
-            // Fallback 2: shared localized version
-            if (!new File(reportPath).exists()) {
-                String sharedPath = getSharedReportsPath() + reportName + "_" + locale.toString().toLowerCase() + ".prpt";
-                if (new File(sharedPath).exists()) {
-                    reportPath = sharedPath;
-                }
-            }
-        } else {
-            // First try tenant-specific version
-            reportPath = getReportPath() + reportName + ".prpt";
-            
-            // Fallback: shared version
-            if (!new File(reportPath).exists()) {
-                String sharedPath = getSharedReportsPath() + reportName + ".prpt";
-                if (new File(sharedPath).exists()) {
-                    reportPath = sharedPath;
-                }
-            }
-        }
-        var outPutInfo = "Report path: " + reportPath;
-        logger.debug("Report path: {}", outPutInfo);
-        File reportFile = new File(reportPath);
-        if (!reportFile.exists()) {
-            throw new PlatformDataIntegrityException("error.msg.report.not.found", 
-                "Report not found at: " + reportPath);
-        }
-
-        // load report definition
-        final var manager = new ResourceManager();
-        manager.registerDefaults();
-        Resource res;
-
-        try {
-            res = manager.createDirectly(reportPath, MasterReport.class);
-            final var masterReport = (MasterReport) res.getResource();
-
-            // Override Data Connection Factory with the driver and url
-            CompoundDataFactory compoundDataFactory = (CompoundDataFactory) masterReport.getDataFactory();
-            setConnectionDetail(compoundDataFactory.get(0));
-
-            final var reportEnvironment = (DefaultReportEnvironment) masterReport.getReportEnvironment();
-            if (locale != null) {
-                reportEnvironment.setLocale(locale);
-            }
-
-            addParametersToReport(masterReport, reportParams);
-
-            List<SubReport> subReports = getSubReports(masterReport);
-            for (SubReport subReport : subReports) {
-                CompoundDataFactory subReportCompoundDataFactory = (CompoundDataFactory) subReport.getDataFactory();
-                setConnectionDetail(subReportCompoundDataFactory.get(0));
-            }
-
-            final var baos = new ByteArrayOutputStream();
-
-            if ("PDF".equalsIgnoreCase(outputType)) {
-                PdfReportUtil.createPDF(masterReport, baos);
-                return Response.ok().entity(baos.toByteArray()).type("application/pdf").build();
-
-            } else if ("XLS".equalsIgnoreCase(outputType)) {
-                ExcelReportUtil.createXLS(masterReport, baos);
-                return Response.ok().entity(baos.toByteArray()).type("application/vnd.ms-excel")
-                        .header("Content-Disposition", "attachment;filename=" + reportName.replaceAll(" ", "") + ".xls").build();
-
-            } else if ("XLSX".equalsIgnoreCase(outputType)) {
-                ExcelReportUtil.createXLSX(masterReport, baos);
-                return Response.ok().entity(baos.toByteArray()).type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                        .header("Content-Disposition", "attachment;filename=" + reportName.replaceAll(" ", "") + ".xlsx").build();
-
-            } else if ("CSV".equalsIgnoreCase(outputType)) {
-                CSVReportUtil.createCSV(masterReport, baos, "UTF-8");
-                return Response.ok().entity(baos.toByteArray()).type("text/csv")
-                        .header("Content-Disposition", "attachment;filename=" + reportName.replaceAll(" ", "") + ".csv").build();
-
-            } else if ("HTML".equalsIgnoreCase(outputType)) {
-                HtmlReportUtil.createStreamHTML(masterReport, baos);
-                return Response.ok().entity(baos.toByteArray()).type("text/html").build();
-
-            } else {
-                throw new PlatformDataIntegrityException("error.msg.invalid.outputType", "No matching Output Type: " + outputType);
-
-            }
-        }
-        catch (Throwable t) {
-            logger.error("Pentaho failed", t);
-            throw new PlatformDataIntegrityException("error.msg.reporting.error", "Pentaho failed: " + t.getMessage());
-        }
+    if ((!outputType.equalsIgnoreCase("HTML")
+        && !outputType.equalsIgnoreCase("PDF")
+        && !outputType.equalsIgnoreCase("XLS")
+        && !outputType.equalsIgnoreCase("XLSX")
+        && !outputType.equalsIgnoreCase("CSV"))) {
+      throw new PlatformDataIntegrityException(
+          "error.msg.invalid.outputType", "No matching Output Type: " + outputType);
     }
 
-    private String getSharedReportsPath() {
-        if (fineractPentahoBaseDir != null) {
-            return this.fineractPentahoBaseDir + File.separator + "shared" + File.separator;
+    String reportPath;
+    logger.debug("locale {}", locale);
+    logger.debug("language {}", language);
+    if (!"en".equals(locale.toString().toLowerCase()) && locale != null) {
+      reportPath = getReportPath() + reportName + "_" + locale.toString().toLowerCase() + ".prpt";
+
+      if (!new File(reportPath).exists()) {
+        reportPath = getReportPath() + reportName + ".prpt";
+      }
+
+      if (!new File(reportPath).exists()) {
+        String fallbackPath =
+            getBaseReportPath() + reportName + "_" + locale.toString().toLowerCase() + ".prpt";
+        if (new File(fallbackPath).exists()) {
+          reportPath = fallbackPath;
         }
-        return this.mifosBaseDir + File.separator + "pentahoReports" + File.separator + "shared" + File.separator;
+      }
+    } else {
+      reportPath = getReportPath() + reportName + ".prpt";
+
+      if (!new File(reportPath).exists()) {
+        String fallbackPath = getBaseReportPath() + reportName + ".prpt";
+        if (new File(fallbackPath).exists()) {
+          reportPath = fallbackPath;
+        }
+      }
     }
-    
-    private void addParametersToReport(final MasterReport report, final Map<String, String> queryParams) {
-        final var currentUser = this.context.authenticatedUser();
-        try {
-            final var rptParamValues = report.getParameterValues();
-            final var paramsDefinition = report.getParameterDefinition();
-
-            //only allow integer, long, date and string parameter types and assume all mandatory - could go more
-            // detailed like Pawel did in Mifos later and could match incoming and Pentaho parameters better...
-            // currently assuming they come in ok... and if not an error
-            for (final ParameterDefinitionEntry paramDefEntry : paramsDefinition.getParameterDefinitions()) {
-                final var paramName = paramDefEntry.getName();
-                if ((!paramName.equals("tenantUrl") && (!paramName.equals("userhierarchy") && !paramName.equals("username")
-                        && (!paramName.equals("password") && !paramName.equals("userid"))))) {
-
-                    var outPutInfo2 = "paramName:" + paramName;
-                    logger.debug("paramName: {}", outPutInfo2);
-
-                    final var pValue = queryParams.get(paramName);
-                    if (StringUtils.isBlank(pValue)) {
-                        throw new PlatformDataIntegrityException("error.msg.reporting.error",
-                                "Pentaho Parameter: " + paramName + " - not Provided");
-                    }
-
-                    final Class<?> clazz = paramDefEntry.getValueType();
-                    var outPutInfo3 = "addParametersToReport(" + paramName + " : " + pValue + " : " + clazz.getCanonicalName() + ")";
-                    logger.debug("outputInfo: {}", outPutInfo3);
-
-                    if (clazz.getCanonicalName().equalsIgnoreCase("java.lang.Integer")) {
-                        rptParamValues.put(paramName, Integer.parseInt(pValue));
-                    } else if (clazz.getCanonicalName().equalsIgnoreCase("java.lang.Long")) {
-                        rptParamValues.put(paramName, Long.parseLong(pValue));
-                    } else if (clazz.getCanonicalName().equalsIgnoreCase("java.sql.Date")) {
-                        logger.debug("ParamName: {}", paramName);
-                        logger.debug("ParamValue: {}", pValue.toString());
-                        String myDate = pValue.toString();
-                        SimpleDateFormat sdf = new SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH);
-                        Date date = sdf.parse(myDate);
-                        long millis = date.getTime();
-                        java.sql.Date mySQLDate = new java.sql.Date(millis);                        
-                        rptParamValues.put(paramName, mySQLDate);                        
-                    } else {
-                        logger.debug("ParamName Unknown: {}", paramName);
-                        logger.debug("ParamValue Unknown: {}", pValue.toString());
-                        rptParamValues.put(paramName, pValue);
-                    }
-                }
-            }
-
-            //Tenant database name and current user's office hierarchy
-            // passed as parameters to allow multitenant Pentaho reporting
-            // and data scoping
-            final var tenant = ThreadLocalContextUtil.getTenant();
-            final var tenantConnection = tenant.getConnection();            
-            String protocol = toProtocol(this.tenantDataSource);            
-            Environment environment = contextVar.getEnvironment();
-            String tenantUrl = toJdbcUrl(protocol, tenantConnection.getSchemaServer(), tenantConnection.getSchemaServerPort(),
-                    tenantConnection.getSchemaName(), tenantConnection.getSchemaConnectionParameters());
-
-            final var userhierarchy = currentUser.getOffice().getHierarchy();
-            logger.debug("userhierarchy "+userhierarchy);
-            var outPutInfo4 = "db URL:" + tenantUrl + "      userhierarchy:" + userhierarchy;
-            logger.debug(outPutInfo4);
-
-            rptParamValues.put("userhierarchy", userhierarchy);
-
-            final var userid = currentUser.getId();
-            var outPutInfo5 = "db URL:" + tenantUrl + "      userid:" + userid;
-            logger.debug(outPutInfo5);
-
-            rptParamValues.put("userid", userid);
-
-            rptParamValues.put("tenantUrl", tenantUrl.trim());
-            
-            if (tenantConnection.getSchemaUsername().equalsIgnoreCase("") || tenantConnection.getSchemaUsername() == null) {
-                rptParamValues.put("username", environment.getProperty("FINERACT_DEFAULT_TENANTDB_UID"));
-            } else {
-                rptParamValues.put("username", tenantConnection.getSchemaUsername().trim());
-            }
-
-            if (tenantConnection.getSchemaPassword().equalsIgnoreCase("") || tenantConnection.getSchemaPassword() == null) {                
-                rptParamValues.put("password", environment.getProperty("FINERACT_DEFAULT_TENANTDB_PWD"));
-            } else {
-                rptParamValues.put("password", databasePasswordEncryptor.decrypt(tenantConnection.getSchemaPassword()).trim()); 
-            }
-
-
-        } catch (Throwable t) {
-            logger.error("error.msg.reporting.error:", t);
-            throw new PlatformDataIntegrityException("error.msg.reporting.error", t.getMessage());
-        }
+    var outPutInfo = "Report path: " + reportPath;
+    logger.debug("Report path: {}", outPutInfo);
+    File reportFile = new File(reportPath);
+    if (!reportFile.exists()) {
+      throw new PlatformDataIntegrityException(
+          "error.msg.report.not.found", "Report not found at: " + reportPath);
     }
 
-    @Override
-    public Map<String, String> getReportParams(final MultivaluedMap<String, String> queryParams) {
-        final Map<String, String> reportParams = new HashMap<>();
-        final var keys = queryParams.keySet();
-        String pKey;
-        String pValue;
-        for (final String k : keys) {
-            if (k.startsWith("R_")) {
-                pKey = k.substring(2);
-                pValue = queryParams.get(k).get(0);
-                reportParams.put(pKey, pValue);
-            }
+    // load report definition
+    final var manager = new ResourceManager();
+    manager.registerDefaults();
+    Resource res;
+
+    try {
+      res = manager.createDirectly(reportPath, MasterReport.class);
+      final var masterReport = (MasterReport) res.getResource();
+
+      // Override Data Connection Factory for ALL data factories (not just index 0)
+      CompoundDataFactory compoundDataFactory = (CompoundDataFactory) masterReport.getDataFactory();
+      overrideConnectionProviders(compoundDataFactory);
+
+      final var reportEnvironment = (DefaultReportEnvironment) masterReport.getReportEnvironment();
+      if (locale != null) {
+        reportEnvironment.setLocale(locale);
+      }
+
+      addParametersToReport(masterReport, reportParams);
+
+      List<SubReport> subReports = getSubReports(masterReport);
+      for (SubReport subReport : subReports) {
+        CompoundDataFactory subReportCompoundDataFactory =
+            (CompoundDataFactory) subReport.getDataFactory();
+        overrideConnectionProviders(subReportCompoundDataFactory);
+      }
+
+      final var baos = new ByteArrayOutputStream();
+
+      if ("PDF".equalsIgnoreCase(outputType)) {
+        PdfReportUtil.createPDF(masterReport, baos);
+        return Response.ok().entity(baos.toByteArray()).type("application/pdf").build();
+
+      } else if ("XLS".equalsIgnoreCase(outputType)) {
+        ExcelReportUtil.createXLS(masterReport, baos);
+        return Response.ok()
+            .entity(baos.toByteArray())
+            .type("application/vnd.ms-excel")
+            .header(
+                "Content-Disposition",
+                "attachment;filename=" + reportName.replaceAll(" ", "") + ".xls")
+            .build();
+
+      } else if ("XLSX".equalsIgnoreCase(outputType)) {
+        ExcelReportUtil.createXLSX(masterReport, baos);
+        return Response.ok()
+            .entity(baos.toByteArray())
+            .type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            .header(
+                "Content-Disposition",
+                "attachment;filename=" + reportName.replaceAll(" ", "") + ".xlsx")
+            .build();
+
+      } else if ("CSV".equalsIgnoreCase(outputType)) {
+        CSVReportUtil.createCSV(masterReport, baos, "UTF-8");
+        return Response.ok()
+            .entity(baos.toByteArray())
+            .type("text/csv")
+            .header(
+                "Content-Disposition",
+                "attachment;filename=" + reportName.replaceAll(" ", "") + ".csv")
+            .build();
+
+      } else if ("HTML".equalsIgnoreCase(outputType)) {
+        HtmlReportUtil.createStreamHTML(masterReport, baos);
+        return Response.ok().entity(baos.toByteArray()).type("text/html").build();
+
+      } else {
+        throw new PlatformDataIntegrityException(
+            "error.msg.invalid.outputType", "No matching Output Type: " + outputType);
+      }
+    } catch (Throwable t) {
+      String tenantInfo;
+      try {
+        var tenant = ThreadLocalContextUtil.getTenant();
+        var tc = tenant.getConnection();
+        String protocol = resolveTenantDbProtocol();
+        String url =
+            toJdbcUrl(
+                protocol,
+                tc.getSchemaServer(),
+                tc.getSchemaServerPort(),
+                tc.getSchemaName(),
+                tc.getSchemaConnectionParameters());
+        String user = tc.getSchemaUsername();
+        tenantInfo = String.format(" tenantJdbcUrl=%s tenantUsername=%s", url, user);
+      } catch (Exception e) {
+        tenantInfo = " (unable to get tenant info)";
+      }
+      logger.error("Pentaho failed. DataSource info:{}", tenantInfo, t);
+      throw new PlatformDataIntegrityException(
+          "error.msg.reporting.error", "Pentaho failed: " + t.getMessage());
+    }
+  }
+
+  private void addParametersToReport(
+      final MasterReport report, final Map<String, String> queryParams) {
+    final var currentUser = this.context.authenticatedUser();
+    try {
+      final var rptParamValues = report.getParameterValues();
+      final var paramsDefinition = report.getParameterDefinition();
+
+      for (final ParameterDefinitionEntry paramDefEntry :
+          paramsDefinition.getParameterDefinitions()) {
+        final var paramName = paramDefEntry.getName();
+        if ((!paramName.equals("tenantUrl")
+            && (!paramName.equals("userhierarchy")
+                && !paramName.equals("username")
+                && (!paramName.equals("password") && !paramName.equals("userid"))))) {
+
+          var outPutInfo2 = "paramName:" + paramName;
+          logger.debug("paramName: {}", outPutInfo2);
+
+          final var pValue = queryParams.get(paramName);
+          if (StringUtils.isBlank(pValue)) {
+            throw new PlatformDataIntegrityException(
+                "error.msg.reporting.error", "Pentaho Parameter: " + paramName + " - not Provided");
+          }
+
+          final Class<?> clazz = paramDefEntry.getValueType();
+          var outPutInfo3 =
+              "addParametersToReport("
+                  + paramName
+                  + " : "
+                  + pValue
+                  + " : "
+                  + clazz.getCanonicalName()
+                  + ")";
+          logger.debug("outputInfo: {}", outPutInfo3);
+
+          if (clazz.getCanonicalName().equalsIgnoreCase("java.lang.Integer")) {
+            rptParamValues.put(paramName, Integer.parseInt(pValue));
+          } else if (clazz.getCanonicalName().equalsIgnoreCase("java.lang.Long")) {
+            rptParamValues.put(paramName, Long.parseLong(pValue));
+          } else if (clazz.getCanonicalName().equalsIgnoreCase("java.sql.Date")) {
+            logger.debug("ParamName: {}", paramName);
+            logger.debug("ParamValue: {}", pValue.toString());
+            String myDate = pValue.toString();
+            SimpleDateFormat sdf = new SimpleDateFormat("dd MMMM yyyy", Locale.ENGLISH);
+            Date date = sdf.parse(myDate);
+            long millis = date.getTime();
+            java.sql.Date mySQLDate = new java.sql.Date(millis);
+            rptParamValues.put(paramName, mySQLDate);
+          } else {
+            logger.debug("ParamName Unknown: {}", paramName);
+            logger.debug("ParamValue Unknown: {}", pValue.toString());
+            rptParamValues.put(paramName, pValue);
+          }
         }
-        return reportParams;
+      }
+
+      final var tenant = ThreadLocalContextUtil.getTenant();
+      final var tenantConnection = tenant.getConnection();
+      String protocol = resolveTenantDbProtocol();
+      Environment environment = contextVar.getEnvironment();
+      String tenantUrl =
+          toJdbcUrl(
+              protocol,
+              tenantConnection.getSchemaServer(),
+              tenantConnection.getSchemaServerPort(),
+              tenantConnection.getSchemaName(),
+              tenantConnection.getSchemaConnectionParameters());
+
+      final var userhierarchy = currentUser.getOffice().getHierarchy();
+      logger.debug("userhierarchy {}", userhierarchy);
+      var outPutInfo4 = "db URL:" + tenantUrl + "      userhierarchy:" + userhierarchy;
+      logger.debug(outPutInfo4);
+
+      rptParamValues.put("userhierarchy", userhierarchy);
+
+      final var userid = currentUser.getId();
+      var outPutInfo5 = "db URL:" + tenantUrl + "      userid:" + userid;
+      logger.debug(outPutInfo5);
+
+      rptParamValues.put("userid", userid);
+      rptParamValues.put("tenantUrl", tenantUrl.trim());
+
+      if (tenantConnection.getSchemaUsername().equalsIgnoreCase("")
+          || tenantConnection.getSchemaUsername() == null) {
+        rptParamValues.put("username", environment.getProperty("FINERACT_DEFAULT_TENANTDB_UID"));
+      } else {
+        rptParamValues.put("username", tenantConnection.getSchemaUsername().trim());
+      }
+
+      if (tenantConnection.getSchemaPassword().equalsIgnoreCase("")
+          || tenantConnection.getSchemaPassword() == null) {
+        rptParamValues.put("password", environment.getProperty("FINERACT_DEFAULT_TENANTDB_PWD"));
+      } else {
+        rptParamValues.put(
+            "password",
+            databasePasswordEncryptor.decrypt(tenantConnection.getSchemaPassword()).trim());
+      }
+
+    } catch (Throwable t) {
+      logger.error("error.msg.reporting.error:", t);
+      throw new PlatformDataIntegrityException("error.msg.reporting.error", t.getMessage());
+    }
+  }
+
+  @Override
+  public Map<String, String> getReportParams(
+      final String reportName, final MultivaluedMap<String, String> queryParams) {
+    // reportName is part of the Fineract 1.16 ReportingProcessService contract; Pentaho binds
+    // its own typed report parameters in addParametersToReport, so the 1.14 bare-key
+    // extraction behavior is preserved here.
+    final Map<String, String> reportParams = new HashMap<>();
+    final var keys = queryParams.keySet();
+    String pKey;
+    String pValue;
+    for (final String k : keys) {
+      if (k.startsWith("R_")) {
+        pKey = k.substring(2);
+        pValue = queryParams.get(k).get(0);
+        reportParams.put(pKey, pValue);
+      }
+    }
+    return reportParams;
+  }
+
+  private String getReportPath() {
+    String basePath;
+    if (fineractPentahoBaseDir != null) {
+      basePath = this.fineractPentahoBaseDir;
+    } else {
+      basePath = this.mifosBaseDir + File.separator + "pentahoReports";
     }
 
-    private String getReportPath() {
-        String basePath;
-        if (fineractPentahoBaseDir != null) {
-            basePath = this.fineractPentahoBaseDir;
-        } else {
-            basePath = this.mifosBaseDir + File.separator + "pentahoReports";
-        }
-        
-        // Get current tenant identifier
-        final FineractPlatformTenant tenant = ThreadLocalContextUtil.getTenant();
-        String tenantIdentifier = tenant != null ? tenant.getTenantIdentifier() : "default";
-        
-        // Append tenant-specific subdirectory
-        return basePath + File.separator + "tenant_" + tenantIdentifier + File.separator;
+    final var tenant = ThreadLocalContextUtil.getTenant();
+    String tenantIdentifier = tenant != null ? tenant.getTenantIdentifier() : "default";
+
+    return basePath + File.separator + tenantIdentifier + File.separator;
+  }
+
+  private String getBaseReportPath() {
+    if (fineractPentahoBaseDir != null) {
+      return this.fineractPentahoBaseDir + File.separator;
     }
+    return this.mifosBaseDir + File.separator + "pentahoReports" + File.separator;
+  }
 
-    private void setConnectionDetail(DataFactory dataFactory) throws SQLException {
-        final FineractPlatformTenant tenant = ThreadLocalContextUtil.getTenant();
-        final FineractPlatformTenantConnection tenantConnection = tenant.getConnection();
+  private String resolveTenantDbProtocol() {
+    // Fineract 1.16 removed FineractPlatformTenantConnection.toProtocol(DataSource); resolve the
+    // JDBC protocol from the tenant Hikari pool's driver class name instead, mirroring
+    // TenantDataSourceFactory in fineract-core.
+    return resolveProtocol(((HikariDataSource) this.tenantDataSource).getDriverClassName());
+  }
 
-        if (dataFactory instanceof SQLReportDataFactory) {
-            SQLReportDataFactory sqlReportDataFactory = (SQLReportDataFactory) dataFactory;
-            final DriverConnectionProvider connectionProvider = (DriverConnectionProvider) sqlReportDataFactory.getConnectionProvider();
-
-            Driver e = DriverManager.getDriver(getTenantUrl());
-            // Printing the driver
-            logger.debug("Driver: " + e.getClass().getName().toString());
-            connectionProvider.setDriver(e.getClass().getName().toString());
-            connectionProvider.setUrl(getTenantUrl());
-            connectionProvider.setProperty("user", tenantConnection.getSchemaUsername());
-            logger.debug("{}", tenantConnection.getSchemaUsername());
-            connectionProvider.setProperty("password", databasePasswordEncryptor.decrypt(tenantConnection.getSchemaPassword()).trim());
-            sqlReportDataFactory.setConnectionProvider(connectionProvider);
-        }
+  private void overrideConnectionProviders(CompoundDataFactory compoundDataFactory) {
+    var tenant = ThreadLocalContextUtil.getTenant();
+    var tenantConn = tenant.getConnection();
+    String protocol = resolveTenantDbProtocol();
+    String tenantUrl =
+        toJdbcUrl(
+            protocol,
+            tenantConn.getSchemaServer(),
+            tenantConn.getSchemaServerPort(),
+            tenantConn.getSchemaName(),
+            tenantConn.getSchemaConnectionParameters());
+    String tenantUser = tenantConn.getSchemaUsername();
+    if (tenantUser == null || tenantUser.isBlank()) {
+      tenantUser = applicationContext.getEnvironment().getProperty("FINERACT_DEFAULT_TENANTDB_UID");
     }
-
-    private String getTenantUrl() {
-        final FineractPlatformTenant tenant = ThreadLocalContextUtil.getTenant();
-        final FineractPlatformTenantConnection tenantConnection = tenant.getConnection();
-        String protocol = toProtocol(tenantDataSource);
-        // Default properties for Writing
-        String schemaServer = tenantConnection.getSchemaServer();
-        String schemaPort = tenantConnection.getSchemaServerPort();
-        String schemaName = tenantConnection.getSchemaName();
-        String schemaUsername = tenantConnection.getSchemaUsername();
-        String schemaPassword = tenantConnection.getSchemaPassword();        
-        String schemaConnectionParameters = tenantConnection.getSchemaConnectionParameters();
-        // Properties to ReadOnly case
-        if (fineractProperties.getMode().isReadOnlyMode()) {
-            schemaServer = getPropertyValue(tenantConnection.getReadOnlySchemaServer(), TenantConstants.PROPERTY_RO_SCHEMA_SERVER_NAME,
-                    schemaServer);
-            schemaPort = getPropertyValue(tenantConnection.getReadOnlySchemaServerPort(), TenantConstants.PROPERTY_RO_SCHEMA_SERVER_PORT,
-                    schemaPort);
-            schemaName = getPropertyValue(tenantConnection.getReadOnlySchemaName(), TenantConstants.PROPERTY_RO_SCHEMA_SCHEMA_NAME,
-                    schemaName);
-            schemaUsername = getPropertyValue(tenantConnection.getReadOnlySchemaUsername(), TenantConstants.PROPERTY_RO_SCHEMA_USERNAME,
-                    schemaUsername);
-            schemaPassword = getPropertyValue(tenantConnection.getReadOnlySchemaPassword(), TenantConstants.PROPERTY_RO_SCHEMA_PASSWORD,
-                    schemaPassword);
-            schemaConnectionParameters = getPropertyValue(tenantConnection.getReadOnlySchemaConnectionParameters(),
-                    TenantConstants.PROPERTY_RO_SCHEMA_CONNECTION_PARAMETERS, schemaConnectionParameters);
-        }
-        String jdbcUrl = toJdbcUrl(protocol, schemaServer, schemaPort, schemaName, schemaConnectionParameters);
-        logger.debug("{}", jdbcUrl);
-
-        return jdbcUrl;
+    String tenantPass = tenantConn.getSchemaPassword();
+    if (tenantPass == null || tenantPass.isBlank()) {
+      tenantPass = applicationContext.getEnvironment().getProperty("FINERACT_DEFAULT_TENANTDB_PWD");
+    } else {
+      tenantPass = databasePasswordEncryptor.decrypt(tenantPass);
     }
-
-    private String getPropertyValue(final String baseValue, final String propertyName, final String defaultValue) {
-        // If the property already has set, return It
-        if (null != baseValue) {
-            return baseValue;
+    for (int i = 0; i < compoundDataFactory.size(); i++) {
+      DataFactory df = compoundDataFactory.get(i);
+      if (df instanceof SimpleSQLReportDataFactory sqlDataFactory) {
+        ConnectionProvider cp = sqlDataFactory.getConnectionProvider();
+        if (cp instanceof DriverConnectionProvider dcp) {
+          dcp.setUrl(tenantUrl);
+          dcp.setProperty("user", tenantUser);
+          dcp.setProperty("password", tenantPass);
         }
-        if (applicationContext == null) {
-            return defaultValue;
-        }
-        return applicationContext.getEnvironment().getProperty(propertyName, defaultValue);
+        sqlDataFactory.setUserField(null);
+        sqlDataFactory.setPasswordField(null);
+      }
     }
+  }
 
-    @Override
-    public List<ReportExportType> getAvailableExportTargets() {
-        throw new UnsupportedOperationException("Not supported yet."); 
+  private String getTenantUrl() {
+    return "N/A"; // Legacy method, no longer used for connection creation
+  }
+
+  private String getPropertyValue(
+      final String baseValue, final String propertyName, final String defaultValue) {
+    if (null != baseValue) {
+      return baseValue;
     }
+    if (applicationContext == null) {
+      return defaultValue;
+    }
+    return applicationContext.getEnvironment().getProperty(propertyName, defaultValue);
+  }
+
+  @Override
+  public List<ReportExportType> getAvailableExportTargets() {
+    throw new UnsupportedOperationException("Not supported yet.");
+  }
 }
