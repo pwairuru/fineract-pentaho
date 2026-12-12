@@ -1,6 +1,16 @@
 # Mifos® Reporting Plugin for Apache Fineract®
 
-## For Users
+## Run it
+
+There is no separate image for this plugin. It ships inside `wairuru/finmis:1.16.1`, staged under `/app/libs/` and loaded with `-Dloader.path`. To run the reporting stack, pull that image and follow the compose setup in the `finmis-deploy` repo:
+
+```bash
+docker pull wairuru/finmis:1.16.1
+```
+
+To rebuild the plugin itself from source, see For developers below.
+
+## For users
 
 1. Create a directory for the Mifos® reports and copy the PRPT files in it 
 
@@ -33,7 +43,7 @@
 
 6. Test the Mifos® reports.
 
-## For Developers
+## For developers
 
 This project is currently only tested against the very latest and greatest bleeding edge Apache Fineract® `develop` branch on Linux Ubuntu® 24.04LTS. 
 Building and using it against other Apache Fineract® versions may be possible, but is not tested or documented here.
