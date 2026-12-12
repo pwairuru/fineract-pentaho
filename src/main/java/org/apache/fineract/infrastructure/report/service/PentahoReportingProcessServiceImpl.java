@@ -151,7 +151,7 @@ public class PentahoReportingProcessServiceImpl implements ReportingProcessServi
     String reportPath;
     logger.debug("locale {}", locale);
     logger.debug("language {}", language);
-    if (!"en".equals(locale.toString().toLowerCase()) && locale != null) {
+    if (locale != null && !"en".equals(locale.toString().toLowerCase())) {
       reportPath = getReportPath() + reportName + "_" + locale.toString().toLowerCase() + ".prpt";
 
       if (!new File(reportPath).exists()) {
